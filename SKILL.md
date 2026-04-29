@@ -1,6 +1,14 @@
 ---
 name: paperless-ngx
 description: "Search and retrieve documents from a Paperless-ngx archive via REST API. Use when the user wants to find, read, or update documents stored in Paperless-ngx (for example: search by keyword or tag, fetch document content, or update document metadata)."
+user-invocable: true
+triggers:
+  - "paperless"
+  - "search documents"
+  - "find document"
+  - "fetch document"
+  - "update metadata"
+  - "paperless-ngx"
 ---
 
 # Paperless-ngx
@@ -23,10 +31,10 @@ python scripts/update_meta.py --id 123 --add-tag important
 
 ### Search documents
 Run `scripts/search.py` to find documents by keyword, tag, type, correspondent, or date.
-`--query` performs server-side full-text search in Paperless-ngx (includes OCR/content when the server index has it). This skill never downloads document content for searching.
+`--query` performs server-side full-text search in Paperless-ngx, including OCR/content when the server index has it. No document contents are downloaded for searching.
 
 Filters:
-- `--query` full-text search string (server-side; matches OCR/content when indexed)
+- `--query` full-text search string
 - `--tag` tag name (repeatable)
 - `--type` document type name
 - `--correspondent` correspondent name
@@ -67,6 +75,31 @@ Example:
 python scripts/update_meta.py --id 123 --add-tag important --remove-tag inbox
 ```
 
+## Typical Workflow
+A common multi-step sequence: search for documents, verify the results, then fetch or update.
+
+```bash
+# 1. Search for matching documents
+python scripts/search.py --query "Q1 invoice" --tag receipts --json
+
+# 2. Verify: confirm the returned IDs and titles match expectations before proceeding.
+#    If search returns no results, broaden filters or check spelling.
+
+# 3. Fetch the document content to confirm it's the right one
+python scripts/fetch.py --id 42 --text
+
+# 4. Update metadata based on what you found
+python scripts/update_meta.py --id 42 --add-tag reviewed --title "Q1 Invoice — Acme Corp"
+
+# 5. Re-fetch to confirm the update applied correctly
+python scripts/fetch.py --id 42 --text
+```
+
+**Validation checkpoints:**
+- After search: confirm result count and document IDs before fetch or update.
+- After update: re-fetch the document to verify changes took effect.
+- If `update_meta.py` returns a 404, verify the document ID exists with `search.py`.
+
 ## Output
 - Search output is a table by default with columns `id`, `title`, `created`, `correspondent`, `tags`, `document_type`.
 - Use `--json` for machine-readable search results.
@@ -75,10 +108,4 @@ python scripts/update_meta.py --id 123 --add-tag important --remove-tag inbox
 - Authentication uses `Authorization: Token {PAPERLESS_TOKEN}`.
 - Pagination is handled automatically.
 - If text output is missing, OCR may still be processing. Reprocess in Paperless-ngx and retry.
-- Search uses Paperless-ngx server-side full-text search via the `query` parameter; no document contents are downloaded for searching.
-- Full-text results depend on the server index (OCR/content availability is determined by Paperless-ngx settings and processing status).
-
-## Resources
-- `scripts/search.py` searches documents with optional filters.
-- `scripts/fetch.py` downloads documents or prints text content.
-- `scripts/update_meta.py` updates document metadata.
+- Full-text results depend on OCR/content availability, which is determined by Paperless-ngx settings and processing status.
